@@ -19,3 +19,7 @@ An all-in-one intraday session and liquidity level suite built around the New Yo
 ---
 
 **STUDY & REVIEW DISCLAIMER:** This indicator is provided strictly as an educational and analytical utility for chart study, session mapping, and post-market review. It does **NOT** generate buy/sell signals, alerts, or automated trade entries/exits. Always conduct your own analysis and risk management.
+
+![Chart Preview](./0km0KfvV_21049.png)
+
+![Chart Preview](./4iFTQF36_9f6fa.png)
