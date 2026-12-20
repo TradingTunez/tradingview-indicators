@@ -22,3 +22,5 @@ This indicator bridges the New York RTH session with the Globex and Tokyo (JP) s
 ---
 
 **STUDY & REVIEW DISCLAIMER:** This indicator is designed strictly as an educational and analytical utility for chart study, session mapping, and post-session review. It does **NOT** generate buy/sell signals, alerts, or automated trade entries/exits. Past backtest observations on NQ and ES do not guarantee future results—always conduct your own analysis and risk management.
+
+![Chart Preview](./F7RS3rXd.png)
