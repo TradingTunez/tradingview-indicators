@@ -1,0 +1,89 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © AfterlifeTrading
+// TEST
+
+//@version=6
+indicator(title="Advanced MTF Multi EMA/SMA Suite", shorttitle="Adv MTF Multi MA", overlay=true, timeframe="", timeframe_gaps=true)
+
+// --- GLOBAL SETTINGS ---
+wait_close = input.bool(false, "Wait for timeframe closes", tooltip="If checked, the MA uses the confirmed value from the PREVIOUS candle. Unticked (default) matches standard real-time MAs.")
+
+// --- THE NATIVE ENGINE ---
+f_native_ma(type, len, src) =>
+    ma_val = type == "EMA" ? ta.ema(src, len) : ta.sma(src, len)
+    wait_close ? ma_val[1] : ma_val
+
+// --- EMA GROUP ---
+show_e1 = input.bool(true,  "", inline="e1")
+e1_len  = input.int(9,      "EMA 1", minval=1, inline="e1")
+e1_src  = input.source(close, "", inline="e1")
+e1_off  = input.int(0,      "Off", inline="e1")
+v_e1    = f_native_ma("EMA", e1_len, e1_src)
+
+show_e2 = input.bool(false, "", inline="e2")
+e2_len  = input.int(21,     "EMA 2", minval=1, inline="e2")
+e2_src  = input.source(close, "", inline="e2")
+e2_off  = input.int(0,      "Off", inline="e2")
+v_e2    = f_native_ma("EMA", e2_len, e2_src)
+
+show_e3 = input.bool(false, "", inline="e3")
+e3_len  = input.int(50,     "EMA 3", minval=1, inline="e3")
+e3_src  = input.source(close, "", inline="e3")
+e3_off  = input.int(0,      "Off", inline="e3")
+v_e3    = f_native_ma("EMA", e3_len, e3_src)
+
+show_e4 = input.bool(false, "", inline="e4")
+e4_len  = input.int(100,    "EMA 4", minval=1, inline="e4")
+e4_src  = input.source(close, "", inline="e4")
+e4_off  = input.int(0,      "Off", inline="e4")
+v_e4    = f_native_ma("EMA", e4_len, e4_src)
+
+show_e5 = input.bool(false, "", inline="e5")
+e5_len  = input.int(200,    "EMA 5", minval=1, inline="e5")
+e5_src  = input.source(close, "", inline="e5")
+e5_off  = input.int(0,      "Off", inline="e5")
+v_e5    = f_native_ma("EMA", e5_len, e5_src)
+
+// --- SMA GROUP ---
+show_s1 = input.bool(false,  "", inline="s1")
+s1_len  = input.int(9,     "SMA 1", minval=1, inline="s1")
+s1_src  = input.source(close, "", inline="s1")
+s1_off  = input.int(0,      "Off", inline="s1")
+v_s1    = f_native_ma("SMA", s1_len, s1_src)
+
+show_s2 = input.bool(false,  "", inline="s2")
+s2_len  = input.int(21,    "SMA 2", minval=1, inline="s2")
+s2_src  = input.source(close, "", inline="s2")
+s2_off  = input.int(0,      "Off", inline="s2")
+v_s2    = f_native_ma("SMA", s2_len, s2_src)
+
+show_s3 = input.bool(true,  "", inline="s3")
+s3_len  = input.int(50,    "SMA 3", minval=1, inline="s3")
+s3_src  = input.source(close, "", inline="s3")
+s3_off  = input.int(0,      "Off", inline="s3")
+v_s3    = f_native_ma("SMA", s3_len, s3_src)
+
+show_s4 = input.bool(true, "", inline="s4")
+s4_len  = input.int(100,     "SMA 4", minval=1, inline="s4")
+s4_src  = input.source(close, "", inline="s4")
+s4_off  = input.int(0,      "Off", inline="s4")
+v_s4    = f_native_ma("SMA", s4_len, s4_src)
+
+show_s5 = input.bool(true, "", inline="s5")
+s5_len  = input.int(200,     "SMA 5", minval=1, inline="s5")
+s5_src  = input.source(close, "", inline="s5")
+s5_off  = input.int(0,      "Off", inline="s5")
+v_s5    = f_native_ma("SMA", s5_len, s5_src)
+
+// --- PLOTS ---
+plot(show_e1 ? v_e1 : na, "EMA 1", color=color.new(#f44336, 0), offset=e1_off, linewidth=2)
+plot(show_e2 ? v_e2 : na, "EMA 2", color=color.new(#00bcd4, 0), offset=e2_off, linewidth=2)
+plot(show_e3 ? v_e3 : na, "EMA 3", color=color.new(#4caf50, 0), offset=e3_off, linewidth=2)
+plot(show_e4 ? v_e4 : na, "EMA 4", color=color.new(#ffd600, 0), offset=e4_off, linewidth=2)
+plot(show_e5 ? v_e5 : na, "EMA 5", color=color.new(#bdbdbd, 0), offset=e5_off, linewidth=2)
+
+plot(show_s1 ? v_s1 : na, "SMA 1", color=color.new(#ffffff, 0), offset=s1_off, linewidth=2)
+plot(show_s2 ? v_s2 : na, "SMA 2", color=color.new(#78909c, 0), offset=s2_off, linewidth=2)
+plot(show_s3 ? v_s3 : na, "SMA 3", color=color.new(#ff9800, 0), offset=s3_off, linewidth=2)
+plot(show_s4 ? v_s4 : na, "SMA 4", color=color.new(#2962ff, 0), offset=s4_off, linewidth=2)
+plot(show_s5 ? v_s5 : na, "SMA 5", color=color.new(#9c27b0, 0), offset=s5_off, linewidth=2)
