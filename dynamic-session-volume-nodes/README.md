@@ -30,3 +30,5 @@ Because **MNQ** (Micro E-mini Nasdaq-100) and **NQ** (Standard E-mini Nasdaq-100
 ## How to Use on Your Chart
 - **HVN Zones (Blue):** Expect two-sided auctioning, chop, and price acceptance. Look for mean-reversion or wait for clean displacement out of the zone before entering trend continuations.
 - **LVN Zones (Gold):** Low-liquidity pockets that act as price accelerators or sharp inflection boundaries. Price rarely lingers inside an LVN—it either slices cleanly through to the next HVN or rejects sharply off the shelf.
+
+![Chart Preview]{AvgomVzh.png}
