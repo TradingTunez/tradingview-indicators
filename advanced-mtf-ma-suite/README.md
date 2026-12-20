@@ -12,3 +12,5 @@ A streamlined Pine Script v6 indicator for tracking higher-timeframe trend data 
 1. Open `mtf_ma_suite.pine` above.
 2. Click **Copy raw file**.
 3. Open TradingView's **Pine Editor**, paste the code, click **Save**, and **Add to chart**.
+
+![Chart Preview](./yDQIVPQd.png)
