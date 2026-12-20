@@ -1,0 +1,225 @@
+//@version=6
+// ============================================================================
+//  WyckFlow Daily Gamma Levels
+//  Manually plot all WyckFlow dealer-positioning levels in exact dashboard order:
+//    1. Gamma Flip
+//    2. Call Wall
+//    3. Put Wall
+//    4. Max Pain
+//    5. Call Wall 2
+//    6. Put Wall 2
+//    7. Abs. Gamma
+//    8. Near Call Wall (<=7d)
+//    9. Near Put Wall (<=7d)
+//   10. Net GEX (Info Box Only)
+// ============================================================================
+indicator("WyckFlow Daily Gamma Levels", shorttitle="WyckFlow Levels", overlay = true, max_lines_count = 50, max_labels_count = 50)
+
+// ----------------------------------------------------------------------------
+//  Levels (Exact WyckFlow order — Tab through line by line; set 0 to hide)
+// ----------------------------------------------------------------------------
+GRP_LVL = "Levels (set 0 to hide)"
+gammaFlip = input.float(0.0, "Gamma Flip",              group = GRP_LVL, tooltip = "Regime line. Above = positive gamma (vol suppressed). Below = negative gamma (vol amplified).")
+callWall  = input.float(0.0, "Call Wall",               group = GRP_LVL, tooltip = "Primary call-side gamma wall — tends to cap upside.")
+putWall   = input.float(0.0, "Put Wall",                group = GRP_LVL, tooltip = "Primary put-side gamma wall — tends to floor downside.")
+maxPain   = input.float(0.0, "Max Pain",                group = GRP_LVL, tooltip = "Strike where the most option value expires worthless.")
+callWall2 = input.float(0.0, "Call Wall 2",             group = GRP_LVL, tooltip = "Secondary upside call gamma resistance.")
+putWall2  = input.float(0.0, "Put Wall 2",              group = GRP_LVL, tooltip = "Secondary downside put gamma support.")
+absGamma  = input.float(0.0, "Abs. Gamma",              group = GRP_LVL, tooltip = "Strike with the highest total absolute gamma concentration.")
+nearCall  = input.float(0.0, "Near Call Wall (<=7d)",   group = GRP_LVL, tooltip = "Short-dated (<=7 DTE) call wall.")
+nearPut   = input.float(0.0, "Near Put Wall (<=7d)",    group = GRP_LVL, tooltip = "Short-dated (<=7 DTE) put wall.")
+netGex    = input.string("", "Net GEX (Info Box Only)", group = GRP_LVL, tooltip = "e.g. -$1.72B or +$4.20B — displayed in the info box only (leave blank to hide).")
+
+// ----------------------------------------------------------------------------
+//  Line & label style
+// ----------------------------------------------------------------------------
+GRP_STYLE = "Line & label style"
+cFlip  = input.color(color.new(#ffd54f, 0), "Gamma Flip",       group = GRP_STYLE, inline = "c1")
+cCall  = input.color(color.new(#00e676, 0), "Call Wall",        group = GRP_STYLE, inline = "c1")
+cPut   = input.color(color.new(#ff5252, 0), "Put Wall",         group = GRP_STYLE, inline = "c2")
+cPain  = input.color(color.new(#ce93d8, 0), "Max Pain",         group = GRP_STYLE, inline = "c2")
+cCall2 = input.color(color.new(#69f0ae, 0), "Call Wall 2",      group = GRP_STYLE, inline = "c3")
+cPut2  = input.color(color.new(#ff8a80, 0), "Put Wall 2",       group = GRP_STYLE, inline = "c3")
+cAbs   = input.color(color.new(#4fc3f7, 0), "Abs. Gamma",       group = GRP_STYLE, inline = "c4")
+cNCall = input.color(color.new(#00bfa5, 0), "Near Call (<=7d)", group = GRP_STYLE, inline = "c4")
+cNPut  = input.color(color.new(#ff7043, 0), "Near Put (<=7d)",  group = GRP_STYLE, inline = "c5")
+cGex   = input.color(color.new(#b0bec5, 0), "Net GEX Neutral",  group = GRP_STYLE, inline = "c5")
+
+lineWidthIn  = input.int(2, "Primary line width", minval = 1, maxval = 5, group = GRP_STYLE)
+priStyleIn   = input.string("Solid",  "Primary line style",   options = ["Solid", "Dashed", "Dotted"], group = GRP_STYLE)
+secStyleIn   = input.string("Dashed", "Secondary line style", options = ["Solid", "Dashed", "Dotted"], group = GRP_STYLE, tooltip = "Applies to Call Wall 2, Put Wall 2, Abs. Gamma, and Near <=7d walls.")
+extendIn     = input.string("Both",   "Extend",               options = ["Right", "Both"], group = GRP_STYLE)
+showLabels   = input.bool(true, "Show price labels on lines", group = GRP_STYLE)
+hideDupLabs  = input.bool(true, "Hide duplicate secondary labels", group = GRP_STYLE, tooltip = "Hides a secondary level's right-margin label when its price matches a primary level (or an earlier secondary level) so labels don't overlap.")
+labelSizeIn  = input.string("Small", "Line label size", options = ["Tiny", "Small", "Normal", "Large"], group = GRP_STYLE)
+labelOffset  = input.int(10, "Label Right Offset (Bars)", minval = -100, maxval = 500, group = GRP_STYLE, tooltip = "Shifts the price label X candles to the right of the current bar (0 = next to price).")
+
+// ----------------------------------------------------------------------------
+//  Info box
+// ----------------------------------------------------------------------------
+GRP_BOX = "Info box"
+showBox     = input.bool(true, "Show info box", group = GRP_BOX)
+boxPosIn    = input.string("Bottom Left", "Position", options = ["Top Right", "Top Left", "Bottom Right", "Bottom Left", "Middle Right"], group = GRP_BOX)
+boxSizeIn   = input.string("Small", "Text size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = GRP_BOX, tooltip = "Adjusts the font size inside the info box.")
+boxBgColIn  = input.color(color.black, "Background color", group = GRP_BOX, inline = "bg1", tooltip = "Cell background color for the info box.")
+boxBgTransp = input.int(15, "Transparency", minval = 0, maxval = 100, group = GRP_BOX, inline = "bg1", tooltip = "0 = completely solid, 100 = completely transparent.")
+botSpacer   = input.float(2.5, "Bottom clearance", minval = 0.0, maxval = 10.0, step = 0.5, group = GRP_BOX, tooltip = "Invisible spacer height added at the bottom when Position is Bottom Left or Bottom Right so the TradingView logo does not overlap the table.")
+notes       = input.string("", "Notes", group = GRP_BOX, tooltip = "Optional short note shown at the bottom of the info box.")
+
+// ----------------------------------------------------------------------------
+//  Enable price-cross alerts (create alerts from the Alerts panel afterwards)
+// ----------------------------------------------------------------------------
+GRP_ALERT = "Alerts"
+alertsOn = input.bool(true, "Enable level-cross alert conditions", group = GRP_ALERT, tooltip = "When on, exposes cross alert conditions in TradingView's Create Alert dialog.")
+
+// ----------------------------------------------------------------------------
+//  Helpers
+// ----------------------------------------------------------------------------
+f_lineStyle(string s) => s == "Dashed" ? line.style_dashed : s == "Dotted" ? line.style_dotted : line.style_solid
+f_extend(string s)    => s == "Right"  ? extend.right : extend.both
+f_textSize(string s)  =>
+    switch s
+        "Tiny"   => size.tiny
+        "Small"  => size.small
+        "Normal" => size.normal
+        "Large"  => size.large
+        "Huge"   => size.huge
+        => size.small
+
+f_tablePos(string s) =>
+    switch s
+        "Top Left"     => position.top_left
+        "Bottom Right" => position.bottom_right
+        "Bottom Left"  => position.bottom_left
+        "Middle Right" => position.middle_right
+        => position.top_right
+
+// Picks black text on bright label boxes (e.g., yellow/mint) and white on darker boxes
+f_contrastTxt(color bgCol) =>
+    float lum = 0.299 * color.r(bgCol) + 0.587 * color.g(bgCol) + 0.114 * color.b(bgCol)
+    lum > 145 ? color.black : color.white
+
+// Checks if price `p` matches `ref` within half a tick
+f_samePrice(float p, float ref) =>
+    p != 0 and ref != 0 and math.abs(p - ref) < syminfo.mintick * 0.5
+
+priStyle  = f_lineStyle(priStyleIn)
+secStyle  = f_lineStyle(secStyleIn)
+lExt      = f_extend(extendIn)
+lSize     = f_textSize(labelSizeIn)
+bSize     = f_textSize(boxSizeIn)
+boxCellBg = color.new(boxBgColIn, boxBgTransp)
+clearBg   = color.new(color.black, 100)
+
+// ----------------------------------------------------------------------------
+//  Duplicate label suppression logic (Primary > Secondary in WyckFlow order)
+// ----------------------------------------------------------------------------
+f_matchesPrimary(float p) =>
+    f_samePrice(p, gammaFlip) or f_samePrice(p, callWall) or f_samePrice(p, putWall) or f_samePrice(p, maxPain)
+
+bool showLabCall2 = showLabels and not (hideDupLabs and f_matchesPrimary(callWall2))
+bool showLabPut2  = showLabels and not (hideDupLabs and (f_matchesPrimary(putWall2) or f_samePrice(putWall2, callWall2)))
+bool showLabAbs   = showLabels and not (hideDupLabs and (f_matchesPrimary(absGamma) or f_samePrice(absGamma, callWall2) or f_samePrice(absGamma, putWall2)))
+bool showLabNCall = showLabels and not (hideDupLabs and (f_matchesPrimary(nearCall) or f_samePrice(nearCall, callWall2) or f_samePrice(nearCall, putWall2) or f_samePrice(nearCall, absGamma)))
+bool showLabNPut  = showLabels and not (hideDupLabs and (f_matchesPrimary(nearPut)  or f_samePrice(nearPut, callWall2)  or f_samePrice(nearPut, putWall2)  or f_samePrice(nearPut, absGamma) or f_samePrice(nearPut, nearCall)))
+
+// ----------------------------------------------------------------------------
+//  Draw one level: horizontal line + optional colored label with bar offset
+// ----------------------------------------------------------------------------
+f_drawLevel(float price, string txt, color col, string style, int width, bool drawLab) =>
+    var line  ln = na
+    var label lb = na
+    if barstate.islast
+        line.delete(ln)
+        label.delete(lb)
+        if price != 0
+            ln := line.new(bar_index - 1, price, bar_index, price, xloc = xloc.bar_index, extend = lExt, color = col, width = width, style = style)
+            if drawLab
+                color solidBox = color.rgb(color.r(col), color.g(col), color.b(col))
+                lb := label.new(bar_index + labelOffset, price, text = txt + "  " + str.tostring(price, format.mintick), xloc = xloc.bar_index, style = label.style_label_left, color = solidBox, textcolor = f_contrastTxt(solidBox), size = lSize)
+
+// Primary levels
+f_drawLevel(gammaFlip, "Gamma Flip", cFlip, priStyle, lineWidthIn, showLabels)
+f_drawLevel(callWall,  "Call Wall",  cCall, priStyle, lineWidthIn, showLabels)
+f_drawLevel(putWall,   "Put Wall",   cPut,  priStyle, lineWidthIn, showLabels)
+f_drawLevel(maxPain,   "Max Pain",   cPain, priStyle, lineWidthIn, showLabels)
+
+// Secondary levels
+f_drawLevel(callWall2, "Call Wall 2",      cCall2, secStyle, math.max(1, lineWidthIn - 1), showLabCall2)
+f_drawLevel(putWall2,  "Put Wall 2",       cPut2,  secStyle, math.max(1, lineWidthIn - 1), showLabPut2)
+f_drawLevel(absGamma,  "Abs. Gamma",       cAbs,   secStyle, math.max(1, lineWidthIn - 1), showLabAbs)
+f_drawLevel(nearCall,  "Near Call (<=7d)", cNCall, secStyle, math.max(1, lineWidthIn - 1), showLabNCall)
+f_drawLevel(nearPut,   "Near Put (<=7d)",  cNPut,  secStyle, math.max(1, lineWidthIn - 1), showLabNPut)
+
+// ----------------------------------------------------------------------------
+//  Info box (rebuilt on the last bar in exact WyckFlow order)
+// ----------------------------------------------------------------------------
+var table infoBox = na
+f_row(int r, string name, string val, color col) =>
+    table.cell(infoBox, 0, r, name, bgcolor = boxCellBg, text_color = col, text_size = bSize, text_halign = text.align_left)
+    table.cell(infoBox, 1, r, val,  bgcolor = boxCellBg, text_color = col, text_size = bSize, text_halign = text.align_right)
+
+if showBox and barstate.islast
+    table.delete(infoBox)
+    // Master table background is 100% transparent so the bottom clearance spacer stays invisible
+    infoBox := table.new(f_tablePos(boxPosIn), 2, 14, bgcolor = clearBg, frame_color = clearBg, frame_width = 0, border_color = color.new(color.gray, 70), border_width = 1)
+    int r = 0
+    table.cell(infoBox, 0, r, "Gamma Levels", bgcolor = boxCellBg, text_color = color.white, text_size = bSize, text_halign = text.align_left)
+    table.cell(infoBox, 1, r, syminfo.ticker, bgcolor = boxCellBg, text_color = color.new(color.white, 25), text_size = bSize, text_halign = text.align_right)
+    r += 1
+    if gammaFlip != 0
+        f_row(r, "Gamma Flip", str.tostring(gammaFlip, format.mintick), cFlip)
+        r += 1
+    if callWall != 0
+        f_row(r, "Call Wall", str.tostring(callWall, format.mintick), cCall)
+        r += 1
+    if putWall != 0
+        f_row(r, "Put Wall", str.tostring(putWall, format.mintick), cPut)
+        r += 1
+    if maxPain != 0
+        f_row(r, "Max Pain", str.tostring(maxPain, format.mintick), cPain)
+        r += 1
+    if callWall2 != 0
+        f_row(r, "Call Wall 2", str.tostring(callWall2, format.mintick), cCall2)
+        r += 1
+    if putWall2 != 0
+        f_row(r, "Put Wall 2", str.tostring(putWall2, format.mintick), cPut2)
+        r += 1
+    if absGamma != 0
+        f_row(r, "Abs. Gamma", str.tostring(absGamma, format.mintick), cAbs)
+        r += 1
+    if nearCall != 0
+        f_row(r, "Near Call (<=7d)", str.tostring(nearCall, format.mintick), cNCall)
+        r += 1
+    if nearPut != 0
+        f_row(r, "Near Put (<=7d)", str.tostring(nearPut, format.mintick), cNPut)
+        r += 1
+    if netGex != ""
+        color gexCol = str.startswith(str.trim(netGex), "-") ? cPut : str.startswith(str.trim(netGex), "+") ? cCall : cGex
+        f_row(r, "Net GEX", netGex, gexCol)
+        r += 1
+    if notes != ""
+        table.cell(infoBox, 0, r, notes, bgcolor = boxCellBg, text_color = color.new(color.white, 30), text_size = bSize, text_halign = text.align_left)
+        table.merge_cells(infoBox, 0, r, 1, r)
+        r += 1
+    // Invisible spacer row when positioned at the bottom so the TradingView logo doesn't block Net GEX
+    bool isBottom = boxPosIn == "Bottom Left" or boxPosIn == "Bottom Right"
+    if isBottom and botSpacer > 0
+        table.cell(infoBox, 0, r, "", height = botSpacer, bgcolor = clearBg, text_color = clearBg, text_size = bSize)
+        table.merge_cells(infoBox, 0, r, 1, r)
+
+// ----------------------------------------------------------------------------
+//  Alert conditions
+// ----------------------------------------------------------------------------
+f_cross(float lvl) =>
+    alertsOn and lvl != 0 and (ta.crossover(close, lvl) or ta.crossunder(close, lvl))
+
+alertcondition(f_cross(gammaFlip), "Price crossed Gamma Flip",       "WyckFlow: price crossed Gamma Flip")
+alertcondition(f_cross(callWall),  "Price crossed Call Wall",        "WyckFlow: price crossed Call Wall")
+alertcondition(f_cross(putWall),   "Price crossed Put Wall",         "WyckFlow: price crossed Put Wall")
+alertcondition(f_cross(maxPain),   "Price crossed Max Pain",         "WyckFlow: price crossed Max Pain")
+alertcondition(f_cross(callWall2), "Price crossed Call Wall 2",      "WyckFlow: price crossed Call Wall 2")
+alertcondition(f_cross(putWall2),  "Price crossed Put Wall 2",       "WyckFlow: price crossed Put Wall 2")
+alertcondition(f_cross(absGamma),  "Price crossed Abs. Gamma",       "WyckFlow: price crossed Abs. Gamma")
+alertcondition(f_cross(nearCall),  "Price crossed Near Call (<=7d)", "WyckFlow: price crossed Near Call Wall (<=7d)")
+alertcondition(f_cross(nearPut),   "Price crossed Near Put (<=7d)",  "WyckFlow: price crossed Near Put Wall (<=7d)")
