@@ -28,3 +28,5 @@ A clean, manual-entry dealer-positioning and gamma level plotter designed to mir
 ---
 
 **STUDY & REVIEW DISCLAIMER:** This script is a manual plotting utility designed strictly for educational purposes, chart study, and personal reference. It does **NOT** fetch live options data or generate automated buy/sell signals. Always conduct your own analysis and risk management.
+
+![Chart Preview](MNQ1!_2026-12-20_14-41-19_3ef74.png)
