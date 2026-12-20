@@ -1,4 +1,4 @@
-[b]Asia Initial Balance Strategy[/b]
+# Asia Initial Balance Strategy
 
 This indicator bridges the New York RTH session with the Globex and Tokyo (JP) sessions to map overnight liquidity ranges, volume value targets, and cross-session rotation setups. Primarily backtested and refined on [b]NQ (E-mini/Micro Nasdaq-100 Futures)[/b] and [b]ES (E-mini/Micro S&P 500 Futures)[/b], it runs dual native clocks ([b]America/New_York[/b] and [b]Asia/Tokyo[/b]) with automatic Daylight Saving Time (DST) handling and terminates all projected rays cleanly at a selectable session cutoff.
 
